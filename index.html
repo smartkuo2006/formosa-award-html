@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 福爾摩沙設計獎｜線上徵件系統</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#submit" class="brand" data-tab-link="submit">
+        <strong>福爾摩沙設計獎 2026</strong>
+        <span>Formosa Design Award</span>
+      </a>
+
+      <nav class="main-nav" aria-label="主選單">
+        <button type="button" class="nav-tab active" data-tab="submit">徵件報名</button>
+        <button type="button" class="nav-tab" data-tab="gallery">
+          參賽作品 <span class="nav-count" id="navSubmissionCount">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section id="tab-submit" class="tab-panel active">
+      <div class="page-intro">
+        <h1>2026 年度線上徵件</h1>
+        <p class="intro-text">
+          本屆開放視覺傳達、產品設計、空間建築與數位互動四組投件。請填寫參賽資料並上傳作品圖檔或 PDF 作品集，送出後將產生報名編號作為收件憑證。
+        </p>
+        <dl class="info-strip">
+          <div class="info-item">
+            <dt>收件截止</dt>
+            <dd>2026/12/31 23:59</dd>
+          </div>
+          <div class="info-item">
+            <dt>檔案格式</dt>
+            <dd>JPG、PNG、WebP、PDF（20 MB 以內）</dd>
+          </div>
+          <div class="info-item">
+            <dt>目前已收件</dt>
+            <dd><span id="statTotalCount">0</span> 件（含線上實傳 <span id="statUploadedCount">0</span> 件）</dd>
+          </div>
+          <div class="info-item">
+            <dt>作品總容量</dt>
+            <dd id="statStorageSize">0 B</dd>
+          </div>
+        </dl>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>報名表單</h2>
+          <span class="card-note">標示 * 為必填欄位</span>
+        </div>
+
+        <form id="submissionForm" class="submission-form" novalidate>
+          <div class="form-layout">
+            <div class="form-fields">
+              <div class="field">
+                <label class="field-label">參賽組別 <span class="req">*</span></label>
+                <div class="category-group">
+                  <label class="cat-option">
+                    <input type="radio" name="category" value="visual" checked />
+                    <span>視覺傳達</span>
+                  </label>
+                  <label class="cat-option">
+                    <input type="radio" name="category" value="product" />
+                    <span>產品設計</span>
+                  </label>
+                  <label class="cat-option">
+                    <input type="radio" name="category" value="spatial" />
+                    <span>空間建築</span>
+                  </label>
+                  <label class="cat-option">
+                    <input type="radio" name="category" value="interactive" />
+                    <span>數位互動</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="inputTitle">作品名稱 <span class="req">*</span></label>
+                <input type="text" id="inputTitle" name="title" maxlength="100" required placeholder="例：北門商圈指標整理計畫" />
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label class="field-label" for="inputEntrant">參賽者／團隊名稱 <span class="req">*</span></label>
+                  <input type="text" id="inputEntrant" name="entrantName" maxlength="60" required placeholder="例：林家豪" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="inputEmail">聯絡信箱 <span class="req">*</span></label>
+                  <input type="email" id="inputEmail" name="email" required placeholder="name@example.com" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="inputOrg">學校、公司或單位</label>
+                <input type="text" id="inputOrg" name="organization" maxlength="100" placeholder="選填，未填將標註為個人參賽" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="inputDesc">作品說明 <span class="req">*</span></label>
+                <textarea id="inputDesc" name="description" rows="5" maxlength="1200" required placeholder="簡述創作背景、設計重點、材質或使用情境（至少 10 字）"></textarea>
+              </div>
+            </div>
+
+            <div class="upload-pane">
+              <label class="field-label">作品圖檔或 PDF 作品集 <span class="req">*</span></label>
+              <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="選擇或拖放作品檔案">
+                <input type="file" id="inputArtwork" name="artwork" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" hidden />
+                <div class="dropzone-empty" id="dropzoneEmpty">
+                  <p class="drop-title">將檔案拖曳到此處，或<strong>點擊選擇檔案</strong></p>
+                  <p class="drop-sub">支援 JPG、PNG、WebP、PDF，單檔上限 20 MB</p>
+                </div>
+                <div class="dropzone-preview hidden" id="dropzonePreview">
+                  <img id="previewImg" class="preview-img hidden" alt="作品預覽" />
+                  <div id="previewPdf" class="preview-pdf hidden">
+                    <span class="file-tag">PDF</span>
+                    <strong id="previewPdfName">portfolio.pdf</strong>
+                  </div>
+                  <div class="file-meta">
+                    <span id="selectedFileInfo">--</span>
+                    <button type="button" class="link-btn" id="clearFileBtn">更換檔案</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-alert hidden" id="formAlert" role="alert"></div>
+
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="fillDemoBtn">帶入測試資料</button>
+                <button type="submit" class="btn btn-primary" id="submitBtn">送出報名</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div class="receipt hidden" id="receiptCard">
+          <div class="receipt-head">
+            <strong>報名已完成</strong>
+            <code class="receipt-id" id="receiptId">FDA-2026-000000</code>
+          </div>
+          <p class="receipt-msg" id="receiptMsg">作品資料已建立，以下為本次收件紀錄。</p>
+          <div class="receipt-grid" id="receiptGrid"></div>
+          <div class="receipt-actions">
+            <a id="receiptPreviewLink" href="#" target="_blank" rel="noopener" class="btn btn-primary">檢視檔案</a>
+            <a id="receiptDownloadLink" href="#" download class="btn btn-secondary">下載原檔</a>
+            <button type="button" class="btn btn-text" id="goGalleryBtn">前往參賽作品列表</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="tab-gallery" class="tab-panel">
+      <div class="gallery-toolbar">
+        <div class="filter-group" id="galleryFilters">
+          <button type="button" class="filter-btn active" data-category="all">全部</button>
+          <button type="button" class="filter-btn" data-category="visual">視覺傳達</button>
+          <button type="button" class="filter-btn" data-category="product">產品設計</button>
+          <button type="button" class="filter-btn" data-category="spatial">空間建築</button>
+          <button type="button" class="filter-btn" data-category="interactive">數位互動</button>
+        </div>
+        <div class="search-group">
+          <input type="search" id="gallerySearch" placeholder="搜尋作品名稱、參賽者或編號" />
+        </div>
+      </div>
+
+      <div class="gallery-status" id="galleryStatus">載入中...</div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close" id="closeModalBtn" aria-label="關閉">關閉</button>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>2026 福爾摩沙設計獎籌備委員會</span>
+      <span class="footer-links">
+        <a href="rds.php" class="footer-link">RDS 資料庫連線檢查（rds.php）</a>
+      </span>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
