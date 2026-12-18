@@ -444,10 +444,34 @@
     refreshStats();
   });
 
+  function dataUrlToBlobUrl(dataUrl) {
+    const [header, body] = dataUrl.split(',');
+    const mimeMatch = header.match(/data:([^;]+)/);
+    const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+    if (header.includes(';base64')) {
+      const bin = atob(body);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
+    }
+    return URL.createObjectURL(new Blob([decodeURIComponent(body)], { type: mime }));
+  }
+
+  function openDataUrlInNewTab(dataUrl) {
+    const blobUrl = dataUrlToBlobUrl(dataUrl);
+    window.open(blobUrl, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  }
+
   function renderReceipt(sub) {
     $('receiptId').textContent = sub.id;
     $('receiptMsg').textContent = '作品「' + sub.title + '」已完成收件。';
-    $('receiptPreviewLink').href = sub.file.dataUrl;
+    const previewLink = $('receiptPreviewLink');
+    previewLink.href = '#preview';
+    previewLink.onclick = (e) => {
+      e.preventDefault();
+      openDataUrlInNewTab(sub.file.dataUrl);
+    };
     $('receiptDownloadLink').href = sub.file.dataUrl;
     $('receiptDownloadLink').setAttribute('download', sub.file.originalName);
 
@@ -601,9 +625,7 @@
       '...</code></div>' +
       '</div>' +
       '<div class="modal-actions">' +
-      '<a href="' +
-      item.file.dataUrl +
-      '" target="_blank" rel="noopener" class="btn btn-primary">新分頁檢視</a>' +
+      '<button type="button" class="btn btn-primary" id="modalPreviewBtn">新分頁檢視</button>' +
       '<a href="' +
       item.file.dataUrl +
       '" download="' +
@@ -611,6 +633,11 @@
       '" class="btn btn-secondary">下載原檔</a>' +
       (!item.builtin ? '<button type="button" class="btn btn-danger" id="deleteSubmissionBtn">刪除此筆資料</button>' : '') +
       '</div>';
+
+    const previewBtn = $('modalPreviewBtn');
+    if (previewBtn) {
+      previewBtn.addEventListener('click', () => openDataUrlInNewTab(item.file.dataUrl));
+    }
 
     const delBtn = $('deleteSubmissionBtn');
     if (delBtn) {
