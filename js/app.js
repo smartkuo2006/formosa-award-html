@@ -23,6 +23,7 @@
         '針對北門周邊巷弄與騎樓指示牌雜亂、字體大小不一的問題，重新整理中英日三語層級與方向箭頭規範，並以鋁板網印製作耐候立牌，讓步行旅客能更快找到捷運出口與周邊古蹟。',
       createdAt: '2026-12-09T09:15:00Z',
       builtin: true,
+      storageBackend: 'builtin',
       file: {
         originalName: 'beimen-wayfinding-board.svg',
         mimeType: 'image/svg+xml',
@@ -58,6 +59,7 @@
         '給租屋族與小書桌使用的可摺疊工作燈。主結構以 2mm 鋁合金板折彎成形，利用阻尼轉軸免螺絲調整照射角度，完全收合後厚度不到兩公分，搬家時可直接平放進背包。',
       createdAt: '2026-12-09T14:40:00Z',
       builtin: true,
+      storageBackend: 'builtin',
       file: {
         originalName: 'folding-lamp-m2-drawing.svg',
         mimeType: 'image/svg+xml',
@@ -89,6 +91,7 @@
         '保留既有紅磚牆與木屋架結構，在室內置入模組化樺木夾板書架與長桌。平日白天引入高窗自然光作為社區自修與閱讀空間，週末則可將書架推至兩側，騰出空地舉辦講座與小型市集。',
       createdAt: '2026-12-10T02:20:00Z',
       builtin: true,
+      storageBackend: 'builtin',
       file: {
         originalName: 'granary-section-plan.svg',
         mimeType: 'image/svg+xml',
@@ -122,6 +125,7 @@
         '整理台鐵公開時刻表與即時動態資料的手機版網頁設計。把通勤族最常確認的月台編號、實際延誤分鐘與下一班替代車次集中在同一卡片，減少進站趕車時來回切換查詢頁的負擔。',
       createdAt: '2026-12-10T07:05:00Z',
       builtin: true,
+      storageBackend: 'builtin',
       file: {
         originalName: 'tra-commute-wireframe.svg',
         mimeType: 'image/svg+xml',
@@ -147,6 +151,8 @@
   ];
 
   const state = {
+    useRdsApi: false,
+    rdsItems: [],
     selectedFile: null,
     selectedCategoryFilter: 'all',
   };
@@ -183,7 +189,7 @@
     }
   }
 
-  function loadUserSubmissions() {
+  function loadLocalSubmissions() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
@@ -193,7 +199,7 @@
     }
   }
 
-  function saveUserSubmissions(items) {
+  function saveLocalSubmissions(items) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
       return true;
@@ -202,8 +208,77 @@
     }
   }
 
+  function getUserSubmissions() {
+    return state.useRdsApi ? state.rdsItems : loadLocalSubmissions();
+  }
+
   function getAllSubmissions() {
-    return [...loadUserSubmissions(), ...BUILTIN_SAMPLES];
+    return [...getUserSubmissions(), ...BUILTIN_SAMPLES];
+  }
+
+  function getFilePreviewSrc(item) {
+    return item.file.url || item.file.dataUrl;
+  }
+
+  function getFileDownloadHref(item) {
+    return item.file.downloadUrl || item.file.dataUrl;
+  }
+
+  function dataUrlToBlobUrl(dataUrl) {
+    const [header, body] = dataUrl.split(',');
+    const mimeMatch = header.match(/data:([^;]+)/);
+    const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+    if (header.includes(';base64')) {
+      const bin = atob(body);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: mime }));
+    }
+    return URL.createObjectURL(new Blob([decodeURIComponent(body)], { type: mime }));
+  }
+
+  function openFilePreview(item) {
+    if (item.file.url) {
+      window.open(item.file.url, '_blank', 'noopener');
+      return;
+    }
+    const blobUrl = dataUrlToBlobUrl(item.file.dataUrl);
+    window.open(blobUrl, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  }
+
+  async function detectBackend() {
+    const badge = $('dbModeBadge');
+    try {
+      const res = await fetch('api.php?action=ping', { cache: 'no-store' });
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (res.ok && data && data.ok) {
+        state.useRdsApi = true;
+        if (badge) badge.textContent = '儲存模式：AWS RDS MySQL（已連線）';
+        await loadRdsSubmissions();
+        return;
+      }
+    } catch {
+      // Static preview mode (GitHub Pages or local file)
+    }
+    state.useRdsApi = false;
+    if (badge) badge.textContent = '儲存模式：本機瀏覽器預覽';
+    refreshStats();
+  }
+
+  async function loadRdsSubmissions() {
+    if (!state.useRdsApi) return;
+    try {
+      const res = await fetch('api.php?action=list', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.items)) {
+        state.rdsItems = data.items;
+      }
+    } catch {
+      // ignore transient error
+    }
+    refreshStats();
   }
 
   function generateId() {
@@ -224,7 +299,7 @@
           .join('');
       }
     } catch {
-      // fallback below on plain HTTP origins
+      // fallback on plain HTTP
     }
     return 'local-' + file.size.toString(16) + '-' + Date.now().toString(16);
   }
@@ -239,7 +314,7 @@
   }
 
   function refreshStats() {
-    const userItems = loadUserSubmissions();
+    const userItems = getUserSubmissions();
     const all = getAllSubmissions();
     const totalBytes = all.reduce((sum, x) => sum + Number(x.file?.sizeBytes || 0), 0);
 
@@ -249,14 +324,17 @@
     $('navSubmissionCount').textContent = all.length;
   }
 
-  function switchTab(tabName) {
+  async function switchTab(tabName) {
     document.querySelectorAll('.nav-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
     document.querySelectorAll('.tab-panel').forEach((panel) => {
       panel.classList.toggle('active', panel.id === 'tab-' + tabName);
     });
-    if (tabName === 'gallery') renderGallery();
+    if (tabName === 'gallery') {
+      if (state.useRdsApi) await loadRdsSubmissions();
+      renderGallery();
+    }
   }
 
   document.querySelectorAll('.nav-tab').forEach((btn) => {
@@ -296,6 +374,10 @@
     }
     if (!/\.(jpe?g|png|webp|pdf)$/i.test(file.name)) {
       showFormAlert('僅支援 JPG、PNG、WebP 或 PDF 格式。');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024 && state.useRdsApi) {
+      showFormAlert('RDS 模式單檔上限為 5 MB，請壓縮後重新選擇。');
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -410,77 +492,95 @@
     if (description.length < 10) return showFormAlert('作品說明至少需 10 字。');
     if (!state.selectedFile) return showFormAlert('請先選擇作品圖檔或 PDF 檔案。');
 
-    const file = state.selectedFile;
-    const dataUrl = await readFileAsDataUrl(file);
-    const digest = await computeDigest(file);
-    const record = {
-      id: generateId(),
-      title,
-      category,
-      entrantName,
-      email,
-      organization,
-      description,
-      createdAt: new Date().toISOString(),
-      builtin: false,
-      file: {
-        originalName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        sizeBytes: file.size,
-        digest,
-        dataUrl,
-      },
-    };
+    const submitBtn = $('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = '上傳中...';
 
-    const list = loadUserSubmissions();
-    list.unshift(record);
-    if (!saveUserSubmissions(list)) {
-      return showFormAlert('檔案超過瀏覽器本機暫存空間上限，請改用較小圖片（建議 2 MB 以內）再試。');
+    try {
+      let record;
+      if (state.useRdsApi) {
+        const fd = new FormData();
+        fd.append('category', category);
+        fd.append('title', title);
+        fd.append('entrantName', entrantName);
+        fd.append('email', email);
+        fd.append('organization', organization);
+        fd.append('description', description);
+        fd.append('artwork', state.selectedFile, state.selectedFile.name);
+
+        const res = await fetch('api.php', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          return showFormAlert(data.error || '上傳至 RDS 失敗（HTTP ' + res.status + '）');
+        }
+        record = data.submission;
+        await loadRdsSubmissions();
+      } else {
+        const file = state.selectedFile;
+        const dataUrl = await readFileAsDataUrl(file);
+        const digest = await computeDigest(file);
+        record = {
+          id: generateId(),
+          title,
+          category,
+          entrantName,
+          email,
+          organization,
+          description,
+          createdAt: new Date().toISOString(),
+          builtin: false,
+          storageBackend: 'browser-local',
+          file: {
+            originalName: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            sizeBytes: file.size,
+            digest,
+            dataUrl,
+          },
+        };
+        const list = loadLocalSubmissions();
+        list.unshift(record);
+        if (!saveLocalSubmissions(list)) {
+          return showFormAlert('檔案超過瀏覽器本機暫存空間上限，請改用較小圖片（建議 2 MB 以內）再試。');
+        }
+        refreshStats();
+      }
+
+      renderReceipt(record);
+      e.currentTarget.reset();
+      setSelectedFile(null);
+    } catch (err) {
+      showFormAlert('送出失敗：' + err.message);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '送出報名';
     }
-
-    renderReceipt(record);
-    e.currentTarget.reset();
-    setSelectedFile(null);
-    refreshStats();
   });
-
-  function dataUrlToBlobUrl(dataUrl) {
-    const [header, body] = dataUrl.split(',');
-    const mimeMatch = header.match(/data:([^;]+)/);
-    const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
-    if (header.includes(';base64')) {
-      const bin = atob(body);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-      return URL.createObjectURL(new Blob([bytes], { type: mime }));
-    }
-    return URL.createObjectURL(new Blob([decodeURIComponent(body)], { type: mime }));
-  }
-
-  function openDataUrlInNewTab(dataUrl) {
-    const blobUrl = dataUrlToBlobUrl(dataUrl);
-    window.open(blobUrl, '_blank', 'noopener');
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-  }
 
   function renderReceipt(sub) {
     $('receiptId').textContent = sub.id;
-    $('receiptMsg').textContent = '作品「' + sub.title + '」已完成收件。';
+    $('receiptMsg').textContent =
+      '作品「' +
+      sub.title +
+      '」已完成收件' +
+      (sub.storageBackend === 'rds-mysql' ? '並寫入 AWS RDS MySQL。' : '。');
+
     const previewLink = $('receiptPreviewLink');
     previewLink.href = '#preview';
     previewLink.onclick = (e) => {
       e.preventDefault();
-      openDataUrlInNewTab(sub.file.dataUrl);
+      openFilePreview(sub);
     };
-    $('receiptDownloadLink').href = sub.file.dataUrl;
-    $('receiptDownloadLink').setAttribute('download', sub.file.originalName);
+    const dlLink = $('receiptDownloadLink');
+    dlLink.href = getFileDownloadHref(sub);
+    dlLink.setAttribute('download', sub.file.originalName);
 
     const cells = [
       ['參賽組別', CATEGORY_LABELS[sub.category] || sub.category],
       ['檔案名稱', sub.file.originalName + ' (' + formatBytes(sub.file.sizeBytes) + ')'],
+      ['儲存後端', sub.storageBackend === 'rds-mysql' ? 'AWS RDS MySQL (LONGBLOB)' : '本機瀏覽器暫存'],
       ['校驗摘要', sub.file.digest.slice(0, 22) + '...'],
-      ['參賽者', sub.entrantName],
-      ['單位', sub.organization],
+      ['參賽者', sub.entrantName + ' · ' + sub.organization],
       ['收件時間', formatDate(sub.createdAt)],
     ];
 
@@ -530,7 +630,7 @@
           ? '<div class="work-pdf-placeholder"><span class="file-tag">PDF</span><span>' +
             escapeHtml(item.file.originalName) +
             '</span></div>'
-          : '<img src="' + item.file.dataUrl + '" alt="' + escapeHtml(item.title) + '" loading="lazy" />';
+          : '<img src="' + escapeHtml(getFilePreviewSrc(item)) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" />';
         return (
           '<article class="work-card" data-id="' +
           escapeHtml(item.id) +
@@ -588,7 +688,7 @@
       ? '<div class="work-pdf-placeholder" style="padding:36px;"><span class="file-tag">PDF</span><strong>' +
         escapeHtml(item.file.originalName) +
         '</strong></div>'
-      : '<img src="' + item.file.dataUrl + '" alt="' + escapeHtml(item.title) + '" />';
+      : '<img src="' + escapeHtml(getFilePreviewSrc(item)) + '" alt="' + escapeHtml(item.title) + '" />';
 
     $('modalBody').innerHTML =
       '<div class="work-meta-top" style="padding-right:70px;"><span>' +
@@ -617,17 +717,17 @@
       '<div><strong>檔案大小：</strong>' +
       escapeHtml(formatBytes(item.file.sizeBytes)) +
       '</div>' +
+      '<div><strong>儲存位置：</strong>' +
+      (item.storageBackend === 'rds-mysql' ? 'AWS RDS MySQL' : item.builtin ? '範例作品' : '本機瀏覽器暫存') +
+      '</div>' +
       '<div><strong>收件時間：</strong>' +
       escapeHtml(formatDate(item.createdAt)) +
       '</div>' +
-      '<div><strong>校驗摘要：</strong><code>' +
-      escapeHtml(item.file.digest.slice(0, 18)) +
-      '...</code></div>' +
       '</div>' +
       '<div class="modal-actions">' +
       '<button type="button" class="btn btn-primary" id="modalPreviewBtn">新分頁檢視</button>' +
       '<a href="' +
-      item.file.dataUrl +
+      escapeHtml(getFileDownloadHref(item)) +
       '" download="' +
       escapeHtml(item.file.originalName) +
       '" class="btn btn-secondary">下載原檔</a>' +
@@ -636,17 +736,23 @@
 
     const previewBtn = $('modalPreviewBtn');
     if (previewBtn) {
-      previewBtn.addEventListener('click', () => openDataUrlInNewTab(item.file.dataUrl));
+      previewBtn.addEventListener('click', () => openFilePreview(item));
     }
 
     const delBtn = $('deleteSubmissionBtn');
     if (delBtn) {
-      delBtn.addEventListener('click', () => {
+      delBtn.addEventListener('click', async () => {
         if (!confirm('確定要刪除「' + item.title + '」？')) return;
-        const next = loadUserSubmissions().filter((x) => x.id !== item.id);
-        saveUserSubmissions(next);
+        if (state.useRdsApi) {
+          const res = await fetch('api.php?id=' + encodeURIComponent(item.id), { method: 'DELETE' });
+          if (!res.ok) return alert('刪除失敗，請稍後再試。');
+          await loadRdsSubmissions();
+        } else {
+          const next = loadLocalSubmissions().filter((x) => x.id !== item.id);
+          saveLocalSubmissions(next);
+          refreshStats();
+        }
         closeModal();
-        refreshStats();
         renderGallery();
       });
     }
@@ -666,5 +772,5 @@
     if (e.key === 'Escape') closeModal();
   });
 
-  refreshStats();
+  detectBackend();
 })();
