@@ -21,3 +21,4 @@ sudo chown -R ec2-user:apache /var/www/html
 部署完成後開啟：
 - 前台網站：`http://<你的ALB-DNS>/`
 - RDS 資料庫驗證：`http://<你的ALB-DNS>/rds.php`
+
